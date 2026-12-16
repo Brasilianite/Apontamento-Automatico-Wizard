@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Apontamento Automático</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="img/logo.png" alt="Brasilianite" class="logo">
+    <div>
+      <h1>Apontamento Automático</h1>
+      <p class="by">por Brasilianite</p>
+    </div>
+  </header>
+
+  <p class="resumo">
+    Preenche de uma vez as notas de desempenho de todos os alunos no
+    <b>Apontamento Global</b> do Sponte: na tela aberta ou em um período inteiro de datas letivas.
+  </p>
+
+  <section>
+    <div class="titulo">
+      <h2>Notas para todos os alunos</h2>
+      <div class="atalhos">
+        <button type="button" class="chip" data-todos="4">Tudo Ótimo</button>
+        <button type="button" class="chip" data-todos="3">Tudo Muito Bom</button>
+      </div>
+    </div>
+
+    <div class="grade">
+      <label for="ddlNotaF">F</label>
+      <select id="ddlNotaF" class="nota"></select>
+      <label for="ddlNotaA">A</label>
+      <select id="ddlNotaA" class="nota"></select>
+      <label for="ddlNotaL">L</label>
+      <select id="ddlNotaL" class="nota"></select>
+      <label for="ddlNotaE">E</label>
+      <select id="ddlNotaE" class="nota"></select>
+    </div>
+    <div class="grade grade2">
+      <label for="ddlNotaA2">A <small>(track)</small></label>
+      <select id="ddlNotaA2">
+        <option value="1">On Track</option>
+        <option value="2">Off Track</option>
+        <option value="">Não preencher</option>
+      </select>
+      <label for="ddlNotaE2">E <small>(engaj.)</small></label>
+      <select id="ddlNotaE2">
+        <option value="1">Muito Engajado</option>
+        <option value="2">Engajado</option>
+        <option value="3">Pouco Engajado</option>
+        <option value="4">Desengajado</option>
+        <option value="">Não preencher</option>
+      </select>
+    </div>
+
+    <label class="check"><input type="checkbox" id="soVazios" checked> Só preencher campos vazios</label>
+    <label class="check"><input type="checkbox" id="pularFaltas" checked> Pular alunos com falta</label>
+  </section>
+
+  <section>
+    <h2>Esta tela</h2>
+    <p class="hint">Preenche a grade aberta. Confira e clique em <b>Salvar</b> no Sponte.</p>
+    <button id="btnTela" class="primary">Preencher esta tela</button>
+  </section>
+
+  <section>
+    <h2>Período (datas letivas)</h2>
+    <p class="hint">Para cada dia: filtra, preenche e <b>salva</b>. Usa o professor selecionado no filtro do Sponte.</p>
+    <div class="dates">
+      <label>De <input type="date" id="de"></label>
+      <label>Até <input type="date" id="ate"></label>
+    </div>
+    <div class="row">
+      <label for="situacao">Situação da aula</label>
+      <select id="situacao">
+        <option value="confirmada">Confirmada</option>
+        <option value="aberto">Em Aberto</option>
+      </select>
+    </div>
+    <label class="check"><input type="checkbox" id="pularDomingo" checked> Pular domingos</label>
+    <div class="buttons">
+      <button id="btnPeriodo" class="primary">Preencher e salvar período</button>
+      <button id="btnParar" class="danger">Parar</button>
+    </div>
+    <div id="progresso" class="progress" hidden><div></div></div>
+  </section>
+
+  <div id="status" class="status"></div>
+  <pre id="log" class="log" hidden></pre>
+
+  <footer>
+    <a id="insta" href="https://www.instagram.com/brasilianite.br/" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2.2c3.2 0 3.6 0 4.8.1 1.2.1 1.8.2 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1 .4 2.2.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 1.2-.2 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1 .4-2.2.4-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-1.2-.1-1.8-.2-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1-.4-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8c.1-1.2.2-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1-.4 2.2-.4C8.4 2.2 8.8 2.2 12 2.2m0 1.8c-3.1 0-3.5 0-4.7.1-1.1.1-1.7.2-2.1.4-.5.2-.9.4-1.2.8-.4.4-.6.7-.8 1.2-.2.4-.3 1-.4 2.1C2.7 8.5 2.7 8.9 2.7 12s0 3.5.1 4.7c.1 1.1.2 1.7.4 2.1.2.5.4.9.8 1.2.4.4.7.6 1.2.8.4.2 1 .3 2.1.4 1.2.1 1.6.1 4.7.1s3.5 0 4.7-.1c1.1-.1 1.7-.2 2.1-.4.5-.2.9-.4 1.2-.8.4-.4.6-.7.8-1.2.2-.4.3-1 .4-2.1.1-1.2.1-1.6.1-4.7s0-3.5-.1-4.7c-.1-1.1-.2-1.7-.4-2.1-.2-.5-.4-.9-.8-1.2-.4-.4-.7-.6-1.2-.8-.4-.2-1-.3-2.1-.4-1.2-.1-1.6-.1-4.7-.1zm0 3.1a4.9 4.9 0 1 1 0 9.8 4.9 4.9 0 0 1 0-9.8zm0 8a3.1 3.1 0 1 0 0-6.2 3.1 3.1 0 0 0 0 6.2zm6.2-8.2a1.1 1.1 0 1 1-2.3 0 1.1 1.1 0 0 1 2.3 0z"/></svg>
+      <span id="instaHandle">@brasilianite.br</span>
+    </a>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>
