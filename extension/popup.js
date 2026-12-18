@@ -252,27 +252,42 @@ async function carregarNomesDaGrade() {
   }
 }
 
+const dropdown = inputNome.closest('.autocomplete');
+
 function fecharSugestoes() {
   listaSug.hidden = true;
   listaSug.textContent = '';
   sugestaoAtiva = -1;
+  dropdown.classList.remove('aberto');
   inputNome.setAttribute('aria-expanded', 'false');
 }
 
+/** Nomes do dropdown: a turma aberta no Sponte + os alunos já cadastrados. */
+function nomesDoDropdown() {
+  const vistos = new Set();
+  const out = [];
+  for (const n of [...nomesDaGrade, ...excecoes.map((e) => e.nome)]) {
+    const k = normalizarNome(n);
+    if (!vistos.has(k)) { vistos.add(k); out.push(n); }
+  }
+  return out;
+}
+
 function mostrarSugestoes() {
-  const termo = normalizarNome(inputNome.value);
+  const digitado = normalizarNome(inputNome.value);
+  const todos = nomesDoDropdown();
+  // Se o campo já tem um nome completo da lista, mostra a lista inteira
+  const termo = todos.some((n) => normalizarNome(n) === digitado) ? '' : digitado;
+  const achados = todos.filter((n) => normalizarNome(n).includes(termo));
   const jaCadastrados = new Set(excecoes.map((e) => normalizarNome(e.nome)));
-  const achados = nomesDaGrade
-    .filter((n) => normalizarNome(n).includes(termo))
-    .filter((n) => normalizarNome(n) !== termo)
-    .slice(0, 8);
+
   listaSug.textContent = '';
   sugestaoAtiva = -1;
-  if (!achados.length) return fecharSugestoes();
   for (const nome of achados) {
     const li = document.createElement('li');
     li.role = 'option';
     li.title = nome;
+    if (normalizarNome(nome) === digitado) li.classList.add('selecionado');
     const txt = document.createElement('span');
     txt.className = 'nome-sug';
     txt.textContent = nome;
@@ -287,7 +302,17 @@ function mostrarSugestoes() {
     li.addEventListener('mousedown', (ev) => { ev.preventDefault(); escolherSugestao(nome); });
     listaSug.append(li);
   }
+  const aviso = !nomesDaGrade.length
+    ? 'Abra o Apontamento Global no Sponte, com a turma filtrada, para ver os alunos aqui.'
+    : !achados.length ? 'Nenhum aluno da turma com esse nome. Pode digitar o nome completo mesmo assim.' : '';
+  if (aviso) {
+    const li = document.createElement('li');
+    li.className = 'aviso';
+    li.textContent = aviso;
+    listaSug.append(li);
+  }
   listaSug.hidden = false;
+  dropdown.classList.add('aberto');
   inputNome.setAttribute('aria-expanded', 'true');
 }
 
@@ -296,8 +321,12 @@ function escolherSugestao(nome) {
   fecharSugestoes();
 }
 
+function opcoes() {
+  return [...listaSug.querySelectorAll('li[role=option]')];
+}
+
 function destacar(i) {
-  const itens = [...listaSug.children];
+  const itens = opcoes();
   if (!itens.length) return;
   sugestaoAtiva = (i + itens.length) % itens.length;
   itens.forEach((li, k) => li.classList.toggle('ativa', k === sugestaoAtiva));
@@ -308,13 +337,27 @@ inputNome.addEventListener('input', mostrarSugestoes);
 inputNome.addEventListener('focus', mostrarSugestoes);
 inputNome.addEventListener('blur', () => setTimeout(fecharSugestoes, 100));
 inputNome.addEventListener('keydown', (ev) => {
-  if (listaSug.hidden) return;
+  if (listaSug.hidden) {
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); mostrarSugestoes(); }
+    return;
+  }
   if (ev.key === 'ArrowDown') { ev.preventDefault(); destacar(sugestaoAtiva + 1); }
   else if (ev.key === 'ArrowUp') { ev.preventDefault(); destacar(sugestaoAtiva - 1); }
   else if (ev.key === 'Enter' && sugestaoAtiva >= 0) {
     ev.preventDefault();
-    escolherSugestao(listaSug.children[sugestaoAtiva].title);
+    escolherSugestao(opcoes()[sugestaoAtiva].title);
   } else if (ev.key === 'Escape') { ev.preventDefault(); fecharSugestoes(); }
+});
+
+// Seta do dropdown: abre/fecha a lista completa
+el('btnDropdown').addEventListener('mousedown', (ev) => {
+  ev.preventDefault(); // não tira o foco do campo
+  if (listaSug.hidden) {
+    inputNome.focus();
+    mostrarSugestoes();
+  } else {
+    fecharSugestoes();
+  }
 });
 
 // ---------- Comunicação com a página ----------

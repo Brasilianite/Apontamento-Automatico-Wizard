@@ -304,6 +304,36 @@ footer a span { display: block; transform: translateY(1px); }
 
 /* ---------- Sugestões de nome ---------- */
 .autocomplete { position: relative; }
+.autocomplete input { padding-right: 32px; }
+.seta {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 0 6px 6px 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+.seta:hover { color: var(--forest); }
+.autocomplete.aberto .seta { color: var(--olive-escuro); }
+.autocomplete.aberto .seta svg { transform: rotate(180deg); }
+.autocomplete.aberto input { border-color: var(--lime); box-shadow: 0 0 0 2px rgba(169, 217, 67, .25); }
+.sugestoes li.selecionado .nome-sug { font-weight: 700; }
+.sugestoes li.aviso {
+  cursor: default;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+  white-space: normal;
+}
+.sugestoes li.aviso:hover { background: transparent; }
+.sugestoes li[role=option] + li.aviso { border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; padding-top: 8px; }
 .sugestoes {
   position: absolute;
   z-index: 10;

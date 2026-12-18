@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Apontamento Automático",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Preenche o desempenho dos alunos (Ótimo ou Muito Bom) no Apontamento Global do Sponte, por dia ou por período.",
   "permissions": ["storage"],
   "action": {
