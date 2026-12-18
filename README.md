@@ -59,6 +59,23 @@ Para dar a alguns alunos notas diferentes das da turma:
 4. Em **Visibilidade**, escolha **Não listado** para só quem tiver o link conseguir instalar.
 5. Para atualizar: aumente `version` em `extension/manifest.json`, rode `build.ps1` de novo e envie o zip novo.
 
+### Imagens da loja
+
+Ficam prontas em `store/imagens`, em PNG de 24 bits sem canal alfa:
+
+| Arquivo | Campo na loja | Tamanho |
+| --- | --- | --- |
+| `print-1-um-dia.png`, `print-2-periodo.png`, `print-3-alunos.png` | Prints | 1280 x 800 |
+| `bloco-promocional-440x280.png` | Bloco promocional pequeno | 440 x 280 |
+| `letreiro-1400x560.png` | Bloco de promoção de letreiro | 1400 x 560 |
+
+Elas são desenhadas por `store/arte/arte.html`, com o popup de verdade dentro e alunos fictícios. Depois de
+mudar o popup ou a versão, gere de novo (precisa de Chrome, Python e Pillow):
+
+```powershell
+.\store\gerar-artes.ps1
+```
+
 ## Como funciona (para manutenção)
 
 - O Sponte mostra a tela dentro de um iframe de `www.sponteweb.com.br/SPDid/ApontamentoGlobal.aspx`;

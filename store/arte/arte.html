@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Artes da Chrome Web Store</title>
+<!--
+  Desenha as imagens da loja com o popup de verdade dentro (num iframe com o
+  chrome.* simulado). Escolha a peça pela URL: ?peca=print1 | print2 | print3 |
+  bloco | letreiro. Precisa ser aberta por http (veja gerar-artes.ps1), porque
+  o popup é lido com fetch. Os nomes de alunos são fictícios.
+-->
+<style>
+  @font-face { font-family: "Glacial Indifference"; src: url("/extension/fonts/GlacialIndifference-Regular.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Glacial Indifference"; src: url("/extension/fonts/GlacialIndifference-Bold.woff2") format("woff2"); font-weight: 700; }
+  :root {
+    --forest: #26352b;
+    --lime: #a9d943;
+    --olive: #a1a60a;
+    --sand: #f2eed8;
+    --paper: #f8f7f1;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { overflow: hidden; }
+  body {
+    font-family: "Glacial Indifference", "Trebuchet MS", sans-serif;
+    color: var(--paper);
+    background:
+      radial-gradient(circle at 80% 28%, rgba(169, 217, 67, .17), transparent 46%),
+      radial-gradient(circle at 8% 92%, rgba(161, 166, 10, .30), transparent 52%),
+      var(--forest);
+  }
+  .peca { display: flex; align-items: center; width: 100%; height: 100%; }
+  .marca { display: flex; align-items: center; gap: 12px; }
+  .marca img { display: block; }
+  .marca span { color: var(--lime); font-weight: 700; letter-spacing: .02em; }
+  h1 { font-weight: 700; line-height: 1.03; }
+  .sub { color: var(--sand); line-height: 1.4; }
+  .insta { color: var(--lime); font-weight: 700; }
+  .etiqueta {
+    display: inline-block;
+    color: var(--forest);
+    background: var(--lime);
+    font-weight: 700;
+    border-radius: 999px;
+    letter-spacing: .03em;
+  }
+
+  /* Moldura do popup */
+  .popup {
+    flex: none;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--forest); /* igual ao rodapé do popup, sem faixa clara embaixo */
+    box-shadow: 0 30px 70px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .08);
+  }
+  .popup iframe {
+    display: block;
+    width: 360px;
+    border: 0;
+    transform-origin: 0 0;
+  }
+
+  /* ---------- Prints 1280x800 ---------- */
+  .print { padding: 0 90px; gap: 80px; }
+  .print .texto { flex: 1; }
+  .print .marca { margin-bottom: 30px; }
+  .print .marca img { width: 50px; }
+  .print .marca span { font-size: 21px; }
+  .print .etiqueta { font-size: 16px; padding: 5px 14px; margin-bottom: 18px; }
+  .print h1 { font-size: 58px; margin-bottom: 20px; }
+  .print .sub { font-size: 23px; max-width: 560px; margin-bottom: 30px; }
+  .print ul { list-style: none; padding: 0; display: grid; gap: 13px; }
+  .print li { display: flex; align-items: center; gap: 12px; font-size: 20px; }
+  .print li::before {
+    content: "✓";
+    flex: none;
+    width: 27px; height: 27px;
+    border-radius: 50%;
+    background: var(--lime);
+    color: var(--forest);
+    font-weight: 700;
+    display: grid; place-items: center;
+    font-size: 15px;
+  }
+  .print .insta { margin-top: 34px; font-size: 18px; }
+
+  /* ---------- Bloco promocional pequeno 440x280 ---------- */
+  .bloco { flex-direction: column; justify-content: center; align-items: flex-start; padding: 0 34px; }
+  .bloco .marca { margin-bottom: 16px; }
+  .bloco .marca img { width: 44px; }
+  .bloco .marca span { font-size: 16px; }
+  .bloco h1 { font-size: 40px; margin-bottom: 12px; }
+  .bloco .sub { font-size: 17px; max-width: 340px; }
+  .bloco .linha { margin-top: 18px; width: 56px; height: 4px; border-radius: 2px; background: var(--lime); }
+
+  /* ---------- Letreiro 1400x560 ---------- */
+  .letreiro { padding: 0 0 0 100px; gap: 70px; }
+  .letreiro .texto { flex: 1; }
+  .letreiro .marca { margin-bottom: 24px; }
+  .letreiro .marca img { width: 52px; }
+  .letreiro .marca span { font-size: 21px; }
+  .letreiro h1 { font-size: 66px; margin-bottom: 18px; }
+  .letreiro .sub { font-size: 25px; max-width: 620px; }
+  .letreiro .insta { margin-top: 26px; font-size: 19px; }
+  /* O popup fica cortado pela borda de baixo, como se saísse do quadro */
+  .letreiro .palco { align-self: stretch; width: 520px; flex: none; position: relative; }
+  .letreiro .popup { position: absolute; top: 60px; left: 40px; }
+</style>
+</head>
+<body>
+<script>
+const PECAS = {
+  print1: {
+    w: 1280, h: 800, tipo: 'print',
+    etiqueta: 'Um dia',
+    titulo: 'A turma inteira<br>em um clique',
+    sub: 'Escolha a nota de cada coluna e a extensão preenche a grade do Apontamento Global do Sponte.',
+    itens: [
+      'F, A, L, E, On Track e Engajamento',
+      'Só campos vazios e alunos com falta pulados',
+      'Você confere e clica em Salvar no Sponte',
+    ],
+    popup: { aba: 'dia', clicar: 'btnTela', escala: 1.1 },
+  },
+  print2: {
+    w: 1280, h: 800, tipo: 'print',
+    etiqueta: 'Período',
+    titulo: 'Um período inteiro,<br>sem esforço',
+    sub: 'Escolha as datas e a extensão filtra, preenche e salva cada dia letivo sozinha.',
+    itens: [
+      'Progresso dia a dia, com registro',
+      'Botão Parar a qualquer momento',
+      'Continua de onde parou se a página recarregar',
+    ],
+    popup: { aba: 'periodo', job: true, escala: 0.94, inteiro: true },
+  },
+  print3: {
+    w: 1280, h: 800, tipo: 'print',
+    etiqueta: 'Alunos',
+    titulo: 'Notas próprias<br>para cada aluno',
+    sub: 'Quem precisa de uma nota diferente da turma ganha a sua, inclusive em branco.',
+    itens: [
+      'Escolha o aluno na lista da turma',
+      'Fica salvo para as próximas vezes',
+      'Vale para um dia e para o período',
+    ],
+    popup: { aba: 'alunos', dropdown: true, escala: 1, inteiro: true },
+  },
+  bloco: { w: 440, h: 280, tipo: 'bloco' },
+  letreiro: { w: 1400, h: 560, tipo: 'letreiro', popup: { aba: 'dia', escala: 1.12, altura: 560 } },
+};
+
+// Alunos fictícios
+const TURMA = [
+  'Ana Beatriz Moreira Lins',
+  'Bruno Henrique Tavares Costa',
+  'Carolina Mendes Albuquerque',
+  'Daniel Rocha Figueiredo',
+  'Eduarda Nunes Cavalcanti',
+  'Felipe Augusto Barros Lima',
+  'Gabriela Souto Maranhão',
+];
+const NOTAS_TURMA = { ddlNotaF: '4', ddlNotaA: '4', ddlNotaL: '4', ddlNotaE: '4', ddlNotaA2: '1', ddlNotaE2: '1' };
+
+function memoria(cfg) {
+  const prefs = { ...NOTAS_TURMA, situacao: 'confirmada', de: '2026-09-01', ate: '2026-09-12', soVazios: true, pularFaltas: true, pularDomingo: true, aba: cfg.aba };
+  const mem = { apontamentoPrefs: prefs, apontamentoAlunos: [] };
+  if (cfg.aba === 'alunos') {
+    mem.apontamentoAlunos = [
+      { nome: 'Daniel Rocha Figueiredo', notas: { ddlNotaF: '3', ddlNotaA: 'turma', ddlNotaL: '3', ddlNotaE: 'turma', ddlNotaA2: 'turma', ddlNotaE2: '2' } },
+      { nome: 'Gabriela Souto Maranhão', notas: { ddlNotaF: '0', ddlNotaA: '0', ddlNotaL: '0', ddlNotaE: '0', ddlNotaA2: '0', ddlNotaE2: '0' } },
+    ];
+  }
+  if (cfg.job) {
+    const datas = ['01/09/2026', '02/09/2026', '03/09/2026', '04/09/2026', '05/09/2026', '08/09/2026', '09/09/2026', '10/09/2026'];
+    mem.apontamentoJob = {
+      id: 1, status: 'rodando', datas, idx: 5, opts: {}, atualizadoEm: Date.now(),
+      log: [
+        'Iniciado: 8 dia(s).',
+        '01/09/2026: 17 aluno(s), 102 campo(s) — salvo',
+        '02/09/2026: 12 aluno(s), 66 campo(s) — salvo, 1 com falta pulado(s)',
+        '03/09/2026: 17 aluno(s), 102 campo(s) — salvo',
+        '04/09/2026: sem aulas',
+        '05/09/2026: 9 aluno(s), 54 campo(s) — salvo',
+      ],
+    };
+  }
+  return mem;
+}
+
+const STUB = `
+<base href="${location.origin}/extension/">
+<script>
+  const mem = parent.__mem;
+  window.chrome = {
+    runtime: { getManifest: () => parent.__manifest },
+    storage: {
+      local: {
+        get: async (k) => ({ [k]: structuredClone(mem[k]) }),
+        set: async (o) => { Object.assign(mem, structuredClone(o)); },
+      },
+      onChanged: { addListener() {} },
+    },
+    tabs: {
+      query: async () => [{ id: 1 }],
+      reload: async () => {},
+      sendMessage: async (_t, m) => {
+        if (m.type === 'listarAlunos') return { ok: true, alunos: parent.__turma };
+        if (m.type === 'preencherTela') return { ok: true, alunos: 17, campos: 96, pulados: 1, personalizados: [] };
+        return { ok: true };
+      },
+    },
+  };
+  window.confirm = () => true;
+<\/script>`;
+
+async function montarPopup(cfg, caixa) {
+  window.__mem = memoria(cfg);
+  window.__turma = TURMA;
+  window.__manifest = await (await fetch('/extension/manifest.json')).json();
+  let html = await (await fetch('/extension/popup.html')).text();
+  html = html.replace('<head>', '<head>' + STUB);
+  const f = document.createElement('iframe');
+  f.scrolling = 'no';
+  caixa.append(f);
+  await new Promise((r) => { f.onload = r; f.srcdoc = html; });
+  await new Promise((r) => setTimeout(r, 600));
+  const d = f.contentDocument;
+  // Sem barra de rolagem na arte; nos prints "inteiro" o popup não tem o limite de 600 px
+  d.body.style.overflow = 'hidden';
+  if (cfg.inteiro) {
+    d.body.style.maxHeight = 'none';
+    d.getElementById('log').style.maxHeight = 'none';
+  }
+  if (cfg.clicar) {
+    d.getElementById(cfg.clicar).click();
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  if (cfg.dropdown) {
+    const i = d.getElementById('alunoNome');
+    // No Chrome sem janela o campo perde o foco e a lista fecharia sozinha
+    i.addEventListener('blur', (e) => e.stopImmediatePropagation(), true);
+    i.focus();
+    i.value = '';
+    d.getElementById('btnDropdown').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 300));
+    // Garante a lista aberta mesmo se o foco não pegou
+    d.defaultView.mostrarSugestoes();
+    // Destaca o segundo nome, como se o mouse estivesse em cima
+    d.querySelectorAll('#sugestoes li[role=option]')[1]?.classList.add('ativa');
+  }
+  // Nas artes o popup pode aparecer inteiro (no Chrome ele rola a partir de 600 px)
+  // Altura até o fim do rodapé (o scrollHeight do body às vezes fica curto)
+  const fim = Math.ceil(d.querySelector('footer').getBoundingClientRect().bottom + d.body.scrollTop);
+  const altura = cfg.inteiro ? Math.min(Math.max(fim, d.body.scrollHeight), 800) : Math.min(d.body.scrollHeight, 600);
+  f.style.height = altura + 'px';
+  f.style.transform = `scale(${cfg.escala})`;
+  caixa.style.width = Math.round(360 * cfg.escala) + 'px';
+  caixa.style.height = Math.round(altura * cfg.escala) + 'px';
+}
+
+const marca = (txt = 'Brasilianite') =>
+  `<div class="marca"><img src="/extension/img/logo.png" alt=""><span>${txt}</span></div>`;
+
+(async () => {
+  const nome = new URLSearchParams(location.search).get('peca') || 'print1';
+  const p = PECAS[nome];
+  document.documentElement.style.width = document.body.style.width = p.w + 'px';
+  document.documentElement.style.height = document.body.style.height = p.h + 'px';
+  const raiz = document.createElement('div');
+  raiz.className = 'peca ' + p.tipo;
+  document.body.append(raiz);
+
+  if (p.tipo === 'print') {
+    raiz.innerHTML = `
+      <div class="texto">
+        ${marca()}
+        <span class="etiqueta">${p.etiqueta}</span>
+        <h1>${p.titulo}</h1>
+        <p class="sub">${p.sub}</p>
+        <ul>${p.itens.map((i) => `<li>${i}</li>`).join('')}</ul>
+        <p class="insta">@brasilianite.br</p>
+      </div>
+      <div class="popup"></div>`;
+    await montarPopup(p.popup, raiz.querySelector('.popup'));
+  } else if (p.tipo === 'bloco') {
+    raiz.innerHTML = `
+      ${marca()}
+      <h1>Apontamento<br>Automático</h1>
+      <p class="sub">As notas do Apontamento Global do Sponte em poucos cliques.</p>
+      <div class="linha"></div>`;
+  } else {
+    raiz.innerHTML = `
+      <div class="texto">
+        ${marca()}
+        <h1>Apontamento Automático</h1>
+        <p class="sub">Lance o desempenho de toda a turma no Apontamento Global do Sponte: um dia, um período inteiro ou com notas próprias por aluno.</p>
+        <p class="insta">@brasilianite.br</p>
+      </div>
+      <div class="palco"><div class="popup"></div></div>`;
+    await montarPopup(p.popup, raiz.querySelector('.popup'));
+  }
+  await document.fonts.ready;
+  document.body.dataset.pronto = '1';
+})();
+</script>
+</body>
+</html>
