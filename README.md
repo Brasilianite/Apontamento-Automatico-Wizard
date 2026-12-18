@@ -18,6 +18,20 @@ Os atalhos **Tudo Ótimo** e **Tudo Muito Bom** ajustam todas as colunas de uma 
 
 Por padrão ela só preenche os campos **vazios** e não mexe no que já foi lançado.
 
+## Notas por aluno (aba "Alunos")
+
+Para dar a alguns alunos notas diferentes das da turma:
+
+1. Na aba **Alunos**, digite o **nome completo** do aluno. Com a grade aberta no Sponte, os nomes aparecem como sugestão.
+2. Em cada coluna escolha **Em branco**, **Igual à turma** ou uma nota específica e clique em **Adicionar aluno**.
+3. Use **Editar** e **Remover** na lista para mudar depois.
+
+- O nome é comparado sem diferenciar acentos, maiúsculas e espaços extras ("benicio marques" = "Benício Marques").
+- As notas próprias valem nas abas **Um dia** e **Período** e **sempre substituem** o que estiver lançado para aquele
+  aluno (inclusive "Em branco", que limpa o campo), mesmo com "Só campos vazios" ligado.
+- A lista fica salva no Chrome (`chrome.storage.local`) e continua lá entre sessões, até a extensão ser removida.
+  Ela é por perfil do Chrome: em outro computador é preciso cadastrar de novo.
+
 ## Dois modos
 
 - **Preencher esta tela**: preenche a grade aberta. Você confere e clica em **Salvar** no Sponte.
@@ -56,3 +70,11 @@ Por padrão ela só preenche os campos **vazios** e não mexe no que já foi lan
 - Valores do Sponte: notas `4=Ótimo, 3=Muito Bom, 2=Bom, 1=Regular`; On Track `1=On Track, 2=Off Track`;
   engajamento `1=Muito Engajado, 2=Engajado, 3=Pouco Engajado, 4=Desengajado`.
   Se o Sponte mudar os IDs da tela, é aqui que precisa ajustar.
+
+## Identidade visual
+
+- Cores e fonte iguais às do site da Brasilianite (`Brasilianite/src/styles.css`): floresta `#26352b`, lima `#a9d943`,
+  oliva `#a1a60a`, light `#f0f2ac`, sand `#f2eed8`, paper `#f8f7f1`.
+- Fonte **Glacial Indifference** embutida em `extension/fonts/` (licença SIL OFL, em `extension/fonts/OFL.txt`).
+- O popup do Chrome tem no máximo 600 px de altura; as abas **Um dia** e **Período** cabem sem rolar.
+  Quando o registro do período cresce, a rolagem acontece dentro do popup, com a barra fina da marca.

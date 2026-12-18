@@ -13,6 +13,7 @@ Escolha a nota de cada coluna (F, A, L, E: Ótimo, Muito Bom, Bom ou Regular; On
 
 • Preencher esta tela: preenche a grade aberta para você conferir e salvar.
 • Preencher e salvar período: percorre as datas letivas escolhidas, filtra cada dia, preenche e salva.
+• Notas por aluno: cadastre alunos com notas próprias (ou em branco), que ficam salvas para as próximas vezes.
 • Por padrão só preenche campos vazios e pula alunos com falta.
 
 A extensão funciona só na página do Apontamento Global do Sponte, não coleta dados e não envia nada para fora do seu navegador.

@@ -1,10 +1,14 @@
 const JOB_KEY = 'apontamentoJob';
 const PREFS_KEY = 'apontamentoPrefs';
+// Lista de alunos com notas próprias. Fica no chrome.storage.local:
+// continua salva entre sessões até a extensão ser removida.
+const ALUNOS_KEY = 'apontamentoAlunos';
 
 // Colunas da grade do Sponte e as opções de cada uma (valores do próprio Sponte)
 const COLUNAS_NOTA = ['ddlNotaF', 'ddlNotaA', 'ddlNotaL', 'ddlNotaE'];
 const OPCOES_NOTA = [['4', 'Ótimo'], ['3', 'Muito Bom'], ['2', 'Bom'], ['1', 'Regular'], ['', 'Não preencher']];
 const TODAS_COLUNAS = [...COLUNAS_NOTA, 'ddlNotaA2', 'ddlNotaE2'];
+const SIGLA = { ddlNotaF: 'F', ddlNotaA: 'A', ddlNotaL: 'L', ddlNotaE: 'E', ddlNotaA2: 'Track', ddlNotaE2: 'Engaj.' };
 
 const el = (id) => document.getElementById(id);
 const statusEl = el('status');
@@ -14,19 +18,50 @@ for (const id of COLUNAS_NOTA) {
   for (const [v, t] of OPCOES_NOTA) el(id).add(new Option(t, v));
   el(id).value = '4';
 }
+// Notas do aluno: "Em branco" (0), "Igual à turma" ou uma nota
+for (const sel of document.querySelectorAll('.exc-nota')) {
+  for (const [v, t] of [['0', 'Em branco'], ['turma', 'Igual à turma'], ...OPCOES_NOTA.slice(0, 4)]) sel.add(new Option(t, v));
+}
 
 function setStatus(texto, tipo = '') {
   statusEl.textContent = texto;
   statusEl.className = 'status ' + tipo;
 }
 
+// ---------- Abas (Um dia / Período / Alunos) ----------
+
+let abaAtual = 'dia';
+
+function abrirAba(nome) {
+  if (nome === abaAtual && document.body.dataset.aba) return;
+  abaAtual = nome;
+  document.body.dataset.aba = nome;
+  for (const tab of document.querySelectorAll('.tab')) {
+    tab.setAttribute('aria-selected', String(tab.dataset.tab === nome));
+  }
+  el('painel-dia').hidden = nome !== 'dia';
+  el('painel-periodo').hidden = nome !== 'periodo';
+  el('painel-alunos').hidden = nome !== 'alunos';
+  setStatus('');
+  if (nome === 'alunos') carregarNomesDaGrade();
+}
+
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', async () => {
+  abrirAba(t.dataset.tab);
+  await salvarPrefs();
+  if (abaAtual === 'periodo') mostrarJob((await chrome.storage.local.get(JOB_KEY))[JOB_KEY]);
+}));
+
 // ---------- Opções ----------
+
+let excecoes = []; // [{ nome, notas: { ddlNotaF: '0' | 'turma' | '4' ... } }]
 
 function lerOpts() {
   const notas = {};
   for (const id of TODAS_COLUNAS) notas[id] = el(id).value;
   return {
     notas,
+    excecoes,
     soVazios: el('soVazios').checked,
     pularFaltas: el('pularFaltas').checked,
     situacao: el('situacao').value,
@@ -40,6 +75,7 @@ async function salvarPrefs() {
   const p = {};
   for (const k of CAMPOS_PREFS) p[k] = el(k).value;
   for (const k of CHECKS_PREFS) p[k] = el(k).checked;
+  p.aba = abaAtual;
   await chrome.storage.local.set({ [PREFS_KEY]: p });
 }
 
@@ -48,9 +84,12 @@ async function carregarPrefs() {
   if (!p) return;
   for (const k of CAMPOS_PREFS) if (p[k] !== undefined) el(k).value = p[k];
   for (const k of CHECKS_PREFS) if (p[k] !== undefined) el(k).checked = p[k];
+  if (p.aba === 'periodo' || p.aba === 'alunos') abrirAba(p.aba);
 }
 
-document.querySelectorAll('input, select').forEach((i) => i.addEventListener('change', salvarPrefs));
+for (const i of document.querySelectorAll('input, select')) {
+  if (!i.closest('#formAluno')) i.addEventListener('change', salvarPrefs);
+}
 
 // "Tudo Ótimo" / "Tudo Muito Bom": aplica em F, A, L, E e ajusta o engajamento
 document.querySelectorAll('[data-todos]').forEach((b) => b.addEventListener('click', () => {
@@ -61,10 +100,149 @@ document.querySelectorAll('[data-todos]').forEach((b) => b.addEventListener('cli
   salvarPrefs();
 }));
 
-function resumoNotas(opts) {
+function resumoNotas() {
   const nome = (id) => el(id).selectedOptions[0].text;
-  return ['F', 'A', 'L', 'E'].map((c, i) => `${c}: ${nome(COLUNAS_NOTA[i])}`).join(', ') +
+  let txt = ['F', 'A', 'L', 'E'].map((c, i) => `${c}: ${nome(COLUNAS_NOTA[i])}`).join(', ') +
     `, ${nome('ddlNotaA2')}, ${nome('ddlNotaE2')}`;
+  if (excecoes.length) txt += `\n+ ${excecoes.length} aluno(s) com notas próprias`;
+  return txt;
+}
+
+// ---------- Alunos com notas próprias ----------
+
+function normalizarNome(s) {
+  return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+let editando = null; // nome normalizado do aluno em edição
+
+async function salvarExcecoes() {
+  await chrome.storage.local.set({ [ALUNOS_KEY]: excecoes });
+}
+
+async function carregarExcecoes() {
+  excecoes = (await chrome.storage.local.get(ALUNOS_KEY))[ALUNOS_KEY] || [];
+  desenharExcecoes();
+}
+
+function textoDaNota(col, v) {
+  const sel = document.querySelector(`.exc[data-col="${col}"]`);
+  const op = [...sel.options].find((o) => o.value === v);
+  return op ? op.text : v;
+}
+
+function resumoAluno(e) {
+  const partes = TODAS_COLUNAS
+    .filter((c) => e.notas[c] !== 'turma')
+    .map((c) => `${SIGLA[c]}: ${textoDaNota(c, e.notas[c])}`);
+  return partes.length ? partes.join(' · ') : 'Tudo igual à turma';
+}
+
+function desenharExcecoes() {
+  const ul = el('listaExcecoes');
+  ul.textContent = '';
+  const ordenados = [...excecoes].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  for (const e of ordenados) {
+    const li = document.createElement('li');
+    if (editando === normalizarNome(e.nome)) li.className = 'editando';
+    const info = document.createElement('div');
+    info.className = 'info';
+    const nome = document.createElement('div');
+    nome.className = 'nome';
+    nome.textContent = e.nome;
+    const resumo = document.createElement('div');
+    resumo.className = 'resumo-notas';
+    resumo.textContent = resumoAluno(e);
+    info.append(nome, resumo);
+
+    const acoes = document.createElement('div');
+    acoes.className = 'acoes';
+    const bEditar = document.createElement('button');
+    bEditar.type = 'button';
+    bEditar.className = 'icone';
+    bEditar.textContent = 'Editar';
+    bEditar.addEventListener('click', () => editarAluno(e));
+    const bRemover = document.createElement('button');
+    bRemover.type = 'button';
+    bRemover.className = 'icone remover';
+    bRemover.textContent = 'Remover';
+    bRemover.addEventListener('click', () => removerAluno(e));
+    acoes.append(bEditar, bRemover);
+
+    li.append(info, acoes);
+    ul.append(li);
+  }
+  el('semExcecoes').hidden = excecoes.length > 0;
+  el('qtdAlunos').hidden = excecoes.length === 0;
+  el('qtdAlunos').textContent = excecoes.length;
+}
+
+function limparForm() {
+  editando = null;
+  el('alunoNome').value = '';
+  for (const sel of document.querySelectorAll('.exc')) sel.value = '0';
+  el('btnSalvarAluno').textContent = 'Adicionar aluno';
+  el('btnCancelarAluno').hidden = true;
+  desenharExcecoes();
+}
+
+function editarAluno(e) {
+  editando = normalizarNome(e.nome);
+  el('alunoNome').value = e.nome;
+  for (const sel of document.querySelectorAll('.exc')) sel.value = e.notas[sel.dataset.col] ?? 'turma';
+  el('btnSalvarAluno').textContent = 'Salvar alterações';
+  el('btnCancelarAluno').hidden = false;
+  desenharExcecoes();
+  el('alunoNome').focus();
+}
+
+async function removerAluno(e) {
+  if (!confirm(`Remover as notas próprias de ${e.nome}?`)) return;
+  const alvo = normalizarNome(e.nome);
+  excecoes = excecoes.filter((x) => normalizarNome(x.nome) !== alvo);
+  await salvarExcecoes();
+  if (editando === alvo) limparForm();
+  else desenharExcecoes();
+  setStatus(`${e.nome} removido(a).`, 'ok');
+}
+
+el('formAluno').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  let nome = el('alunoNome').value.replace(/\s+/g, ' ').trim();
+  if (!nome) return setStatus('Digite o nome completo do aluno.', 'erro');
+  // Se o nome bate com um aluno da grade aberta, guarda a grafia do Sponte
+  const daGrade = [...el('listaAlunos').options].map((o) => o.value)
+    .find((n) => normalizarNome(n) === normalizarNome(nome));
+  if (daGrade) nome = daGrade;
+  if (nome.split(' ').length < 2 && !confirm(`"${nome}" parece só o primeiro nome. A extensão só reconhece o nome completo, igual ao do Sponte. Salvar assim mesmo?`)) return;
+  const notas = {};
+  for (const sel of document.querySelectorAll('.exc')) notas[sel.dataset.col] = sel.value;
+  const chave = normalizarNome(nome);
+  // Ao editar, remove o registro antigo (o nome pode ter mudado); nome repetido é substituído
+  excecoes = excecoes.filter((x) => {
+    const k = normalizarNome(x.nome);
+    return k !== chave && k !== editando;
+  });
+  excecoes.push({ nome, notas });
+  await salvarExcecoes();
+  const eraEdicao = editando !== null;
+  limparForm();
+  setStatus(eraEdicao ? `Notas de ${nome} atualizadas.` : `${nome} adicionado(a).`, 'ok');
+});
+
+el('btnCancelarAluno').addEventListener('click', () => { limparForm(); setStatus(''); });
+
+// Sugere os nomes da grade aberta no Sponte, para não errar a digitação
+async function carregarNomesDaGrade() {
+  try {
+    const r = await enviar({ type: 'listarAlunos' });
+    const dl = el('listaAlunos');
+    dl.textContent = '';
+    for (const n of r.alunos || []) dl.append(new Option(n));
+  } catch {
+    // Sem a página do Sponte aberta: só fica sem sugestões
+  }
 }
 
 // ---------- Comunicação com a página ----------
@@ -101,7 +279,7 @@ function datasDoPeriodo(de, ate, pularDomingo) {
 // ---------- Ações ----------
 
 function nadaEscolhido(opts) {
-  return Object.values(opts.notas).every((v) => v === '');
+  return Object.values(opts.notas).every((v) => v === '') && opts.excecoes.length === 0;
 }
 
 el('btnTela').addEventListener('click', async () => {
@@ -111,11 +289,12 @@ el('btnTela').addEventListener('click', async () => {
     const r = await enviar({ type: 'preencherTela', opts });
     if (r.alunos === 0 && r.pulados === 0) {
       setStatus('Nenhum aluno na grade. Clique em Filtrar no Sponte primeiro.', 'erro');
-    } else {
-      setStatus(`${r.campos} campo(s) preenchido(s) em ${r.alunos} aluno(s)` +
-        (r.pulados ? `, ${r.pulados} com falta pulado(s)` : '') +
-        '. Confira e clique em Salvar.', 'ok');
+      return;
     }
+    let txt = `${r.campos} campo(s) preenchido(s) em ${r.alunos} aluno(s)`;
+    if (r.personalizados && r.personalizados.length) txt += `, ${r.personalizados.length} com notas próprias`;
+    if (r.pulados) txt += `, ${r.pulados} com falta pulado(s)`;
+    setStatus(txt + '. Confira e clique em Salvar.', 'ok');
   } catch (e) {
     setStatus(e.message, 'erro');
   }
@@ -129,7 +308,7 @@ el('btnPeriodo').addEventListener('click', async () => {
   const opts = lerOpts();
   if (nadaEscolhido(opts)) return setStatus('Todas as colunas estão em "Não preencher".', 'erro');
   const datas = datasDoPeriodo(de, ate, el('pularDomingo').checked);
-  if (!confirm(`Preencher e SALVAR ${datas.length} dia(s), de ${datas[0]} até ${datas[datas.length - 1]}?\n\n${resumoNotas(opts)}`)) return;
+  if (!confirm(`Preencher e SALVAR ${datas.length} dia(s), de ${datas[0]} até ${datas[datas.length - 1]}?\n\n${resumoNotas()}`)) return;
   try {
     await enviar({ type: 'ping' });
     await enviar({ type: 'iniciarPeriodo', datas, opts });
@@ -159,23 +338,33 @@ function mostrarJob(job) {
     return;
   }
   const rodando = job.status === 'rodando';
+  if (rodando) abrirAba('periodo');
+  el('btnParar').disabled = !rodando;
+  el('btnPeriodo').disabled = rodando;
+  if (abaAtual !== 'periodo') return; // status e log do período só aparecem na aba Período
   barra.hidden = false;
   barra.firstElementChild.style.width = `${Math.round((job.idx / job.datas.length) * 100)}%`;
   logEl.hidden = false;
   logEl.textContent = job.log.join('\n');
   logEl.scrollTop = logEl.scrollHeight;
-  el('btnParar').disabled = !rodando;
-  el('btnPeriodo').disabled = rodando;
   if (rodando) setStatus(`Rodando… ${job.idx}/${job.datas.length} dia(s)`);
   else if (job.status === 'concluido') setStatus(`Período concluído (${job.datas.length} dia(s)).`, 'ok');
   else if (job.status === 'parado') setStatus(`Parado em ${job.idx}/${job.datas.length} dia(s).`, 'erro');
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes[JOB_KEY]) mostrarJob(changes[JOB_KEY].newValue);
+  if (area !== 'local') return;
+  if (changes[JOB_KEY]) mostrarJob(changes[JOB_KEY].newValue);
+  if (changes[ALUNOS_KEY]) {
+    excecoes = changes[ALUNOS_KEY].newValue || [];
+    desenharExcecoes();
+  }
 });
 
 (async () => {
+  abrirAba('dia');
+  limparForm();
+  await carregarExcecoes();
   await carregarPrefs();
   mostrarJob((await chrome.storage.local.get(JOB_KEY))[JOB_KEY]);
 })();

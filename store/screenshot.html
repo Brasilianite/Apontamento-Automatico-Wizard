@@ -4,15 +4,17 @@
 <meta charset="utf-8">
 <title>Vitrine 1280x800</title>
 <style>
+  @font-face { font-family: "Glacial Indifference"; src: url("../extension/fonts/GlacialIndifference-Regular.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Glacial Indifference"; src: url("../extension/fonts/GlacialIndifference-Bold.woff2") format("woff2"); font-weight: 700; }
   * { box-sizing: border-box; margin: 0; }
   html, body { width: 1280px; height: 800px; overflow: hidden; }
   body {
-    font-family: "Segoe UI", system-ui, sans-serif;
+    font-family: "Glacial Indifference", "Trebuchet MS", sans-serif;
     background:
-      radial-gradient(circle at 78% 30%, rgba(217, 242, 122, .18), transparent 45%),
-      radial-gradient(circle at 10% 90%, rgba(79, 122, 18, .35), transparent 50%),
-      #22312a;
-    color: #fdf9e6;
+      radial-gradient(circle at 78% 30%, rgba(169, 217, 67, .16), transparent 45%),
+      radial-gradient(circle at 10% 90%, rgba(161, 166, 10, .28), transparent 50%),
+      #26352b;
+    color: #f8f7f1;
     display: flex;
     align-items: center;
     padding: 0 90px;
@@ -21,37 +23,37 @@
   .texto { flex: 1; }
   .marca { display: flex; align-items: center; gap: 14px; margin-bottom: 34px; }
   .marca img { width: 54px; }
-  .marca span { font-size: 20px; color: #d9f27a; font-weight: 600; letter-spacing: .02em; }
-  h1 { font-size: 54px; line-height: 1.05; font-weight: 800; margin-bottom: 18px; }
-  .sub { font-size: 21px; line-height: 1.45; color: #e7ecd9; margin-bottom: 34px; max-width: 520px; }
+  .marca span { font-size: 22px; color: #a9d943; font-weight: 700; letter-spacing: .02em; }
+  h1 { font-size: 62px; line-height: 1.02; font-weight: 700; margin-bottom: 18px; }
+  .sub { font-size: 23px; line-height: 1.4; color: #f2eed8; margin-bottom: 34px; max-width: 540px; }
   ul { list-style: none; padding: 0; display: grid; gap: 14px; }
-  li { display: flex; align-items: center; gap: 12px; font-size: 18px; }
+  li { display: flex; align-items: center; gap: 12px; font-size: 20px; }
   li::before {
     content: "✓";
     flex: none;
     width: 28px; height: 28px;
     border-radius: 50%;
-    background: #d9f27a;
-    color: #22312a;
-    font-weight: 800;
+    background: #a9d943;
+    color: #26352b;
+    font-weight: 700;
     display: grid; place-items: center;
     font-size: 15px;
   }
-  .insta { margin-top: 36px; font-size: 16px; color: #d9f27a; font-weight: 600; }
+  .insta { margin-top: 36px; font-size: 18px; color: #a9d943; font-weight: 700; }
   .popup {
     flex: none;
-    width: 324px;
-    height: 730px;
+    width: 396px;
+    height: 586px;
     border-radius: 14px;
     overflow: hidden;
-    background: #fff;
+    background: #f8f7f1;
     box-shadow: 0 30px 70px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08);
   }
   .popup iframe {
     width: 360px;
-    height: 812px;
+    height: 533px;
     border: 0;
-    transform: scale(.9);
+    transform: scale(1.1);
     transform-origin: 0 0;
   }
 </style>
@@ -67,7 +69,7 @@
     <ul>
       <li>Escolha a nota de cada coluna: F, A, L, E, On Track e Engajamento</li>
       <li>Preencha a tela aberta ou um período inteiro de datas letivas</li>
-      <li>Só preenche campos vazios e pula alunos com falta</li>
+      <li>Notas próprias para alunos específicos, salvas para as próximas vezes</li>
       <li>Nenhum dado sai do seu navegador</li>
     </ul>
     <p class="insta">@brasilianite.br</p>

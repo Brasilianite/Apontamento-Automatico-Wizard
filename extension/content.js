@@ -52,9 +52,26 @@
     return tr.querySelector(`select[id$="_${sufixo}"]`);
   }
 
-  /** Preenche a grade que está na tela. Não salva. */
+  /** Nome sem acentos, minúsculo e com espaços simples, para comparar nomes. */
+  function normalizarNome(s) {
+    return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+
+  function nomeDoAluno(tr) {
+    return (tr.cells[0] ? tr.cells[0].innerText : '').replace(/\s+/g, ' ').trim();
+  }
+
+  /**
+   * Preenche a grade que está na tela. Não salva.
+   * opts.notas: nota da turma por coluna ('' = não preencher).
+   * opts.excecoes: [{ nome, notas }] com notas próprias de alguns alunos. Em cada coluna:
+   *   'turma' = usa a nota da turma, '0' = deixa em branco, outro valor = nota do aluno.
+   *   As notas próprias sempre valem, mesmo com "só campos vazios" ligado.
+   */
   function preencherTela(opts) {
-    const res = { alunos: 0, campos: 0, pulados: 0 };
+    const res = { alunos: 0, campos: 0, pulados: 0, personalizados: [] };
+    const excecoes = new Map((opts.excecoes || []).map((e) => [normalizarNome(e.nome), e]));
     for (const tr of linhasDaGrade()) {
       const falta = tr.querySelector('input[id$="_chkFalta"]');
       if (opts.pularFaltas && falta && falta.checked) {
@@ -62,17 +79,24 @@
         continue;
       }
       res.alunos++;
+      const exc = excecoes.get(normalizarNome(nomeDoAluno(tr)));
+      if (exc) res.personalizados.push(exc.nome);
       for (const col of COLUNAS) {
-        const valor = opts.notas[col];
-        if (!valor) continue; // "Não preencher"
         const sel = campo(tr, col);
         if (!sel) continue;
+        const proprio = exc && exc.notas[col] !== undefined && exc.notas[col] !== 'turma';
+        const valor = proprio ? exc.notas[col] : opts.notas[col];
+        if (!valor) continue; // "Não preencher"
         const vazio = !sel.value || sel.value === '0';
-        if (opts.soVazios && !vazio) continue;
+        if (!proprio && opts.soVazios && !vazio) continue;
         if (sel.value !== valor && setSelect(sel, valor)) res.campos++;
       }
     }
     return res;
+  }
+
+  function listarAlunos() {
+    return [...new Set(linhasDaGrade().map(nomeDoAluno).filter(Boolean))];
   }
 
   async function filtrar(data, situacao) {
@@ -140,6 +164,7 @@
               (s.error ? `ERRO ao salvar (${s.error})` : 'salvo') +
               (s.aviso ? ` [${s.aviso}]` : '');
           }
+          if (r.personalizados.length) msg += `, notas próprias: ${r.personalizados.join(', ')}`;
           if (r.pulados) msg += `, ${r.pulados} com falta pulado(s)`;
         }
         // Relê o job: o usuário pode ter clicado em "Parar" no meio
@@ -166,6 +191,8 @@
     (async () => {
       if (msg.type === 'ping') {
         reply({ ok: true, data: $('wcdDataRapidoInicial_txtData')?.value });
+      } else if (msg.type === 'listarAlunos') {
+        reply({ ok: true, alunos: listarAlunos() });
       } else if (msg.type === 'preencherTela') {
         reply({ ok: true, ...preencherTela(msg.opts) });
       } else if (msg.type === 'iniciarPeriodo') {
