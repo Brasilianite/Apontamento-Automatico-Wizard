@@ -2,8 +2,13 @@
 // Preenche as colunas de desempenho da grade e, no modo período,
 // percorre as datas filtrando, preenchendo e salvando cada dia.
 (() => {
-  if (window.__apontamentoContent) return;
-  window.__apontamentoContent = true;
+  // Evita rodar duas vezes no mesmo frame. Mas se a cópia anterior ficou "órfã"
+  // (a extensão foi atualizada ou recarregada com a página aberta), ela não
+  // responde mais ao popup: nesse caso esta cópia nova assume.
+  if (typeof window.__apontamentoContentVivo === 'function' && window.__apontamentoContentVivo()) return;
+  window.__apontamentoContentVivo = () => {
+    try { return !!chrome.runtime.id; } catch { return false; }
+  };
 
   const P = 'ctl00_ContentPlaceHolder1_tab_tabGrid_';
   const SALVAR_TARGET = 'ctl00$ContentPlaceHolder1$tab$tabGrid$btnSalvar';
@@ -186,8 +191,16 @@
 
   // ---------- Mensagens do popup ----------
 
+  function frameVisivel() {
+    return window.innerWidth > 0 && window.innerHeight > 0;
+  }
+
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (!$('pnlGrid')) return; // não é o frame do Apontamento Global
+    // O Sponte pode manter mais de um Apontamento Global aberto, em abas
+    // internas escondidas. Só responde o que está na tela, senão uma cópia
+    // escondida (com a grade vazia) pode responder antes da certa.
+    if (!frameVisivel()) return;
     (async () => {
       if (msg.type === 'ping') {
         reply({ ok: true, data: $('wcdDataRapidoInicial_txtData')?.value });

@@ -23,9 +23,33 @@ for (const sel of document.querySelectorAll('.exc-nota')) {
   for (const [v, t] of [['0', 'Em branco'], ['turma', 'Igual à turma'], ...OPCOES_NOTA.slice(0, 4)]) sel.add(new Option(t, v));
 }
 
-function setStatus(texto, tipo = '') {
+function setStatus(texto, tipo = '', comRecarregar = false) {
   statusEl.textContent = texto;
   statusEl.className = 'status ' + tipo;
+  if (comRecarregar) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'link-recarregar';
+    b.textContent = 'Recarregar página';
+    b.addEventListener('click', recarregarPagina);
+    statusEl.append(' ', b);
+  }
+}
+
+// Versão no canto do cabeçalho
+el('versao').textContent = 'v' + chrome.runtime.getManifest().version;
+
+/**
+ * Quando a extensão é instalada ou atualizada com o Sponte já aberto, a página
+ * fica sem o script novo até ser recarregada. Este botão recarrega a aba ativa.
+ */
+async function recarregarPagina() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab) return;
+  await chrome.tabs.reload(tab.id);
+  estadoGrade = 'erro';
+  fecharSugestoes();
+  setStatus('Página recarregada. Filtre a turma no Sponte e use a extensão de novo.', 'ok');
 }
 
 // ---------- Abas (Um dia / Período / Alunos) ----------
@@ -239,17 +263,23 @@ el('btnCancelarAluno').addEventListener('click', () => { limparForm(); setStatus
 // ---------- Sugestões de nome (nomes da grade aberta no Sponte) ----------
 
 let nomesDaGrade = [];
+let estadoGrade = 'carregando'; // 'carregando' | 'ok' | 'erro'
 let sugestaoAtiva = -1;
 const inputNome = el('alunoNome');
 const listaSug = el('sugestoes');
 
 async function carregarNomesDaGrade() {
+  estadoGrade = 'carregando';
   try {
     const r = await enviar({ type: 'listarAlunos' });
     nomesDaGrade = r.alunos || [];
+    estadoGrade = 'ok';
   } catch {
-    nomesDaGrade = []; // Sem a página do Sponte aberta: só fica sem sugestões
+    nomesDaGrade = [];
+    estadoGrade = 'erro';
   }
+  // Se o dropdown já estava aberto esperando os nomes, atualiza
+  if (!listaSug.hidden) mostrarSugestoes();
 }
 
 const dropdown = inputNome.closest('.autocomplete');
@@ -302,13 +332,23 @@ function mostrarSugestoes() {
     li.addEventListener('mousedown', (ev) => { ev.preventDefault(); escolherSugestao(nome); });
     listaSug.append(li);
   }
-  const aviso = !nomesDaGrade.length
-    ? 'Abra o Apontamento Global no Sponte, com a turma filtrada, para ver os alunos aqui.'
-    : !achados.length ? 'Nenhum aluno da turma com esse nome. Pode digitar o nome completo mesmo assim.' : '';
+  let aviso = '';
+  if (estadoGrade === 'carregando') aviso = 'Carregando os alunos da turma…';
+  else if (estadoGrade === 'erro') aviso = 'Não consegui ler a turma. Abra o Apontamento Global nesta aba; se ele já está aberto, recarregue a página e filtre a turma de novo.';
+  else if (!nomesDaGrade.length) aviso = 'A grade está vazia. Filtre a turma no Sponte e abra esta lista de novo.';
+  else if (!achados.length) aviso = 'Nenhum aluno da turma com esse nome. Pode digitar o nome completo mesmo assim.';
   if (aviso) {
     const li = document.createElement('li');
     li.className = 'aviso';
     li.textContent = aviso;
+    if (estadoGrade === 'erro') {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'link-recarregar';
+      b.textContent = 'Recarregar página';
+      b.addEventListener('mousedown', (ev) => { ev.preventDefault(); recarregarPagina(); });
+      li.append(' ', b);
+    }
     listaSug.append(li);
   }
   listaSug.hidden = false;
@@ -370,7 +410,9 @@ async function enviar(msg) {
     if (!r) throw new Error();
     return r;
   } catch {
-    throw new Error('Abra Didático → Apontamento Global no Sponte nesta aba (recarregue a página se acabou de instalar a extensão).');
+    const e = new Error('Não consegui falar com o Apontamento Global nesta aba. Abra Didático → Apontamento Global; se ele já está aberto, recarregue a página.');
+    e.conexao = true;
+    throw e;
   }
 }
 
@@ -411,7 +453,7 @@ el('btnTela').addEventListener('click', async () => {
     if (r.pulados) txt += `, ${r.pulados} com falta pulado(s)`;
     setStatus(txt + '. Confira e clique em Salvar.', 'ok');
   } catch (e) {
-    setStatus(e.message, 'erro');
+    setStatus(e.message, 'erro', e.conexao);
   }
 });
 
@@ -429,7 +471,7 @@ el('btnPeriodo').addEventListener('click', async () => {
     await enviar({ type: 'iniciarPeriodo', datas, opts });
     setStatus('Rodando… pode fechar este popup, mas deixe a aba aberta.');
   } catch (e) {
-    setStatus(e.message, 'erro');
+    setStatus(e.message, 'erro', e.conexao);
   }
 });
 
