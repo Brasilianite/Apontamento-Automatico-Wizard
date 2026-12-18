@@ -29,23 +29,26 @@
 /* O popup do Chrome tem no máximo 600px de altura. A rolagem fica dentro do
    body (360px fixos), assim a barra não empurra o conteúdo para fora. */
 html { width: 360px; overflow: hidden; }
-/* Scroll personalizado (Chrome) */
-::-webkit-scrollbar { width: 8px; height: 8px; }
+/* Scroll personalizado. Atenção: não usar scrollbar-width/scrollbar-color aqui,
+   porque no Chrome 121+ essas propriedades desligam os estilos ::-webkit-scrollbar
+   e voltam a barra padrão com setas. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
   background: var(--line-forte);
-  border-radius: 8px;
-  border: 2px solid var(--paper);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
 }
-::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+::-webkit-scrollbar-thumb:hover { background-color: var(--olive-escuro); }
+::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+::-webkit-scrollbar-corner { background: transparent; }
 
 body {
   width: 360px;
   max-height: 600px;
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-forte) transparent;
   margin: 0;
   font: 14px/1.35 "Glacial Indifference", "Trebuchet MS", sans-serif;
   color: var(--forest);
@@ -288,9 +291,55 @@ footer a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  line-height: 1;
   color: var(--lime);
   text-decoration: none;
   font-weight: 700;
   font-size: 13.5px;
 }
 footer a:hover { color: var(--light); }
+footer svg { display: block; flex: none; }
+/* A Glacial Indifference fica um pouco acima do centro: desce o texto para alinhar com o ícone */
+footer a span { display: block; transform: translateY(1px); }
+
+/* ---------- Sugestões de nome ---------- */
+.autocomplete { position: relative; }
+.sugestoes {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 176px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 8px 20px rgba(38, 53, 43, .14);
+}
+.sugestoes[hidden] { display: none; }
+.sugestoes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--forest);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.sugestoes li:hover, .sugestoes li.ativa { background: #fbfcdf; }
+.sugestoes li.ativa { box-shadow: inset 2px 0 0 var(--lime); }
+.sugestoes .nome-sug { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sugestoes .tag {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--sand);
+  border-radius: 999px;
+  padding: 1px 6px;
+}

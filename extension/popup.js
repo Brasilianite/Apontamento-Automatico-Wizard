@@ -178,10 +178,14 @@ function desenharExcecoes() {
   el('qtdAlunos').textContent = excecoes.length;
 }
 
+// Notas com que um aluno novo começa: Ótimo em F, A, L, E, On Track e Muito Engajado
+const PADRAO_ALUNO = { ddlNotaF: '4', ddlNotaA: '4', ddlNotaL: '4', ddlNotaE: '4', ddlNotaA2: '1', ddlNotaE2: '1' };
+
 function limparForm() {
   editando = null;
   el('alunoNome').value = '';
-  for (const sel of document.querySelectorAll('.exc')) sel.value = '0';
+  fecharSugestoes();
+  for (const sel of document.querySelectorAll('.exc')) sel.value = PADRAO_ALUNO[sel.dataset.col];
   el('btnSalvarAluno').textContent = 'Adicionar aluno';
   el('btnCancelarAluno').hidden = true;
   desenharExcecoes();
@@ -212,8 +216,7 @@ el('formAluno').addEventListener('submit', async (ev) => {
   let nome = el('alunoNome').value.replace(/\s+/g, ' ').trim();
   if (!nome) return setStatus('Digite o nome completo do aluno.', 'erro');
   // Se o nome bate com um aluno da grade aberta, guarda a grafia do Sponte
-  const daGrade = [...el('listaAlunos').options].map((o) => o.value)
-    .find((n) => normalizarNome(n) === normalizarNome(nome));
+  const daGrade = nomesDaGrade.find((n) => normalizarNome(n) === normalizarNome(nome));
   if (daGrade) nome = daGrade;
   if (nome.split(' ').length < 2 && !confirm(`"${nome}" parece só o primeiro nome. A extensão só reconhece o nome completo, igual ao do Sponte. Salvar assim mesmo?`)) return;
   const notas = {};
@@ -233,17 +236,86 @@ el('formAluno').addEventListener('submit', async (ev) => {
 
 el('btnCancelarAluno').addEventListener('click', () => { limparForm(); setStatus(''); });
 
-// Sugere os nomes da grade aberta no Sponte, para não errar a digitação
+// ---------- Sugestões de nome (nomes da grade aberta no Sponte) ----------
+
+let nomesDaGrade = [];
+let sugestaoAtiva = -1;
+const inputNome = el('alunoNome');
+const listaSug = el('sugestoes');
+
 async function carregarNomesDaGrade() {
   try {
     const r = await enviar({ type: 'listarAlunos' });
-    const dl = el('listaAlunos');
-    dl.textContent = '';
-    for (const n of r.alunos || []) dl.append(new Option(n));
+    nomesDaGrade = r.alunos || [];
   } catch {
-    // Sem a página do Sponte aberta: só fica sem sugestões
+    nomesDaGrade = []; // Sem a página do Sponte aberta: só fica sem sugestões
   }
 }
+
+function fecharSugestoes() {
+  listaSug.hidden = true;
+  listaSug.textContent = '';
+  sugestaoAtiva = -1;
+  inputNome.setAttribute('aria-expanded', 'false');
+}
+
+function mostrarSugestoes() {
+  const termo = normalizarNome(inputNome.value);
+  const jaCadastrados = new Set(excecoes.map((e) => normalizarNome(e.nome)));
+  const achados = nomesDaGrade
+    .filter((n) => normalizarNome(n).includes(termo))
+    .filter((n) => normalizarNome(n) !== termo)
+    .slice(0, 8);
+  listaSug.textContent = '';
+  sugestaoAtiva = -1;
+  if (!achados.length) return fecharSugestoes();
+  for (const nome of achados) {
+    const li = document.createElement('li');
+    li.role = 'option';
+    li.title = nome;
+    const txt = document.createElement('span');
+    txt.className = 'nome-sug';
+    txt.textContent = nome;
+    li.append(txt);
+    if (jaCadastrados.has(normalizarNome(nome))) {
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = 'cadastrado';
+      li.append(tag);
+    }
+    // mousedown (e não click) para escolher antes de o campo perder o foco
+    li.addEventListener('mousedown', (ev) => { ev.preventDefault(); escolherSugestao(nome); });
+    listaSug.append(li);
+  }
+  listaSug.hidden = false;
+  inputNome.setAttribute('aria-expanded', 'true');
+}
+
+function escolherSugestao(nome) {
+  inputNome.value = nome;
+  fecharSugestoes();
+}
+
+function destacar(i) {
+  const itens = [...listaSug.children];
+  if (!itens.length) return;
+  sugestaoAtiva = (i + itens.length) % itens.length;
+  itens.forEach((li, k) => li.classList.toggle('ativa', k === sugestaoAtiva));
+  itens[sugestaoAtiva].scrollIntoView({ block: 'nearest' });
+}
+
+inputNome.addEventListener('input', mostrarSugestoes);
+inputNome.addEventListener('focus', mostrarSugestoes);
+inputNome.addEventListener('blur', () => setTimeout(fecharSugestoes, 100));
+inputNome.addEventListener('keydown', (ev) => {
+  if (listaSug.hidden) return;
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); destacar(sugestaoAtiva + 1); }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); destacar(sugestaoAtiva - 1); }
+  else if (ev.key === 'Enter' && sugestaoAtiva >= 0) {
+    ev.preventDefault();
+    escolherSugestao(listaSug.children[sugestaoAtiva].title);
+  } else if (ev.key === 'Escape') { ev.preventDefault(); fecharSugestoes(); }
+});
 
 // ---------- Comunicação com a página ----------
 

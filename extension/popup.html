@@ -98,8 +98,11 @@
       <form id="formAluno" class="card" autocomplete="off">
         <label class="campo-nome">
           <span>Nome completo do aluno</span>
-          <input type="text" id="alunoNome" list="listaAlunos" placeholder="Ex.: Alice Cartaxo Dunga" required>
-          <datalist id="listaAlunos"></datalist>
+          <div class="autocomplete">
+            <input type="text" id="alunoNome" placeholder="Ex.: Alice Cartaxo Dunga" required
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugestoes">
+            <ul id="sugestoes" class="sugestoes" role="listbox" hidden></ul>
+          </div>
         </label>
         <div class="grade">
           <label for="excF">F</label>
